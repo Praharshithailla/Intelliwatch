@@ -5,3 +5,7 @@ __pycache__/
 dist/
 build/
 .vscode/
+# Virtual environment
+intelli_env/
+venv/
+env/

@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>IntelliWatch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#080b12;--surface:#0d1117;--panel:#0f1420;
+  --border:rgba(255,255,255,0.055);--border-hi:rgba(99,179,255,0.2);
+  --accent:#63b3ff;--danger:#ff4466;--warn:#ffaa33;--good:#33ffaa;--purple:#b366ff;
+  --text:#cdd8ea;--muted:#35465a;
+  --mono:'JetBrains Mono',monospace;--display:'Exo 2',sans-serif;
+  --r:10px;--g:12px;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--display)}
+#bgc{position:fixed;inset:0;z-index:0;pointer-events:none}
+.shell{position:relative;z-index:1;display:grid;grid-template-rows:58px 1fr;height:100vh}
+
+/* TOPBAR */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 22px;
+  background:rgba(8,11,18,.97);
+  border-bottom:1px solid var(--border);
+  position:relative;z-index:10;flex-shrink:0;
+}
+.topbar::after{
+  content:'';position:absolute;bottom:-1px;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--accent) 30%,var(--danger) 70%,transparent);opacity:.35;
+}
+.logo-scene{perspective:500px}
+.logo-3d{
+  font-size:19px;font-weight:800;letter-spacing:.15em;display:inline-block;
+  background:linear-gradient(125deg,#fff 0%,var(--accent) 38%,#fff 55%,var(--danger) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  transform-style:preserve-3d;animation:l3d 10s ease-in-out infinite;
+  filter:drop-shadow(0 0 8px rgba(99,179,255,.25));
+}
+@keyframes l3d{
+  0%,100%{transform:rotateY(0) rotateX(0)}
+  18%{transform:rotateY(-8deg) rotateX(3deg)}
+  40%{transform:rotateY(6deg) rotateX(-3deg)}
+  62%{transform:rotateY(-5deg) rotateX(4deg)}
+  82%{transform:rotateY(7deg) rotateX(-2deg)}
+}
+.logo-sub{font-size:7px;font-family:var(--mono);color:var(--muted);letter-spacing:.22em;margin-top:2px}
+.top-mid{display:flex;align-items:center;gap:22px}
+.kpi{text-align:center}
+.kv{font-family:var(--mono);font-size:16px;font-weight:600;line-height:1}
+.kl{font-size:7px;letter-spacing:.14em;color:var(--muted);margin-top:3px}
+.ksep{width:1px;height:24px;background:var(--border)}
+.top-right{display:flex;align-items:center;gap:8px}
+.badge{font-family:var(--mono);font-size:8px;padding:4px 9px;border-radius:5px;letter-spacing:.1em;display:flex;align-items:center;gap:5px}
+.b-live{background:rgba(255,68,102,.07);border:1px solid rgba(255,68,102,.2);color:var(--danger)}
+.b-conn{background:transparent;border:1px solid var(--border);color:var(--muted);transition:all .4s}
+.b-conn.on{border-color:rgba(51,255,170,.22);color:var(--good)}
+.dot{width:5px;height:5px;border-radius:50%}
+.dp{animation:dp 1.6s ease-in-out infinite}
+@keyframes dp{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.2;transform:scale(1.8)}}
+.clk{font-family:var(--mono);font-size:12px;color:var(--muted);min-width:60px;text-align:right}
+
+/* MAIN GRID */
+.main{
+  display:grid;
+  grid-template-columns:264px 1fr 252px;
+  grid-template-rows:1fr;   /* single row, takes all available height */
+  gap:var(--g);padding:var(--g);
+  height:100%;
+  min-height:0;
+  overflow:hidden;
+}
+
+/* PANEL */
+.panel{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r);
+  display:flex;flex-direction:column;overflow:hidden;position:relative;
+  transition:border-color .3s;
+}
+.panel:hover{border-color:rgba(99,179,255,.1)}
+.ph{
+  padding:9px 13px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+}
+.ph-t{font-family:var(--mono);font-size:7.5px;letter-spacing:.18em;color:var(--muted);display:flex;align-items:center;gap:6px}
+.phd{width:4px;height:4px;border-radius:50%}
+
+/* LEFT COL */
+.lc{display:flex;flex-direction:column;gap:var(--g);overflow:hidden;height:100%;min-height:0}
+
+/* Gauge */
+.ga{padding:16px 12px 6px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.gw{position:relative;width:144px}
+.gsv{width:100%;overflow:visible;display:block}
+.gtrk{fill:none;stroke:rgba(255,255,255,.04);stroke-width:8;stroke-linecap:round}
+.gfill{fill:none;stroke-width:8;stroke-linecap:round;stroke-dasharray:220;stroke-dashoffset:220;transition:stroke-dashoffset .9s cubic-bezier(.4,0,.2,1),stroke .5s}
+.gcen{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+.gsco{font-family:var(--mono);font-size:26px;font-weight:600;line-height:1;transition:color .5s}
+.gof{font-family:var(--mono);font-size:7px;color:var(--muted)}
+.glbl{font-size:8px;font-weight:700;letter-spacing:.2em;transition:color .5s;margin-top:3px}
+
+/* bars */
+.brs{padding:6px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.br{display:grid;grid-template-columns:58px 1fr 24px;align-items:center;gap:7px}
+.brl{font-family:var(--mono);font-size:7px;color:var(--muted);letter-spacing:.04em}
+.brt{height:2px;background:rgba(255,255,255,.045);border-radius:2px;overflow:hidden}
+.brf{height:100%;border-radius:2px;transition:width .9s ease}
+.brv{font-family:var(--mono);font-size:7px;text-align:right}
+
+/* formula */
+.fml{margin:0 11px 11px;background:rgba(255,255,255,.016);border:1px solid var(--border);border-radius:6px;padding:9px 11px}
+.fmlh{font-family:var(--mono);font-size:7px;color:var(--accent);letter-spacing:.13em;margin-bottom:6px}
+.fmlr{display:flex;justify-content:space-between;margin-bottom:3px}
+.fmlk{font-family:var(--mono);font-size:7.5px;color:var(--muted)}
+.fmlv{font-family:var(--mono);font-size:7.5px;color:var(--text)}
+
+/* stats */
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:9px}
+.sc{background:rgba(255,255,255,.018);border:1px solid var(--border);border-radius:7px;padding:9px 10px}
+.scv{font-family:var(--mono);font-size:19px;font-weight:600;line-height:1}
+.scl{font-size:7px;color:var(--muted);letter-spacing:.1em;margin-top:4px}
+
+/* ============================================================
+   CENTER — CAMERA FEEDS
+   Python backend sends 400×300 (4:3) frames.
+   Strategy: .cc scrolls vertically; each .fcard is full
+   column width with a locked 4:3 video body — no stretching.
+   ============================================================ */
+.cc{
+  display:flex;
+  flex-direction:column;
+  gap:var(--g);
+  overflow-y:auto;      /* scroll if 3 cards taller than viewport */
+  overflow-x:hidden;
+  height:100%;
+  min-height:0;
+}
+.cc::-webkit-scrollbar{width:3px}
+.cc::-webkit-scrollbar-thumb{background:rgba(255,255,255,.07);border-radius:2px}
+
+.fc{
+  display:flex;
+  flex-direction:column;
+  gap:var(--g);
+  /* no flex:1 — let natural height drive layout */
+}
+
+/* Card: full width, height = header + 4:3 video + timestamp bar */
+.fcard{
+  width:100%;
+  background:#050810;
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  position:relative;
+  flex-shrink:0;
+  transition:border-color .3s;
+}
+.fcard:hover{border-color:rgba(99,179,255,.18)}
+
+/* header — fixed height, never squishes */
+.fhdr{
+  flex-shrink:0;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:7px 10px;
+  background:rgba(0,0,0,.55);
+  border-bottom:1px solid var(--border);
+  z-index:3;
+}
+.fn{font-family:var(--mono);font-size:7.5px;letter-spacing:.1em;display:flex;align-items:center;gap:5px}
+.frec{display:flex;align-items:center;gap:3px;font-family:var(--mono);font-size:6.5px;color:var(--danger)}
+
+/* video body: 4:3 aspect ratio matching Python's 400×300 output */
+.fbody{
+  width:100%;
+  aspect-ratio:4/3;     /* locks to exact 4:3 — matches cv2.resize(frame,(400,300)) */
+  position:relative;
+  overflow:hidden;
+  flex-shrink:0;
+}
+.fbody img{
+  width:100%;
+  height:100%;
+  object-fit:fill;      /* fill exactly — no letterboxing since source is already 4:3 */
+  display:block;
+}
+
+.nosig{
+  width:100%;height:100%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  background:repeating-linear-gradient(45deg,#050810 0,#050810 6px,#060912 6px,#060912 12px);
+}
+.nst{font-family:var(--mono);font-size:7.5px;color:var(--muted);letter-spacing:.1em}
+
+.af{position:absolute;inset:0;border:2px solid var(--danger);border-radius:calc(var(--r) - 1px);background:rgba(255,68,102,.04);opacity:0;pointer-events:none;z-index:4}
+.af.on{animation:afon .5s ease}
+@keyframes afon{0%,100%{opacity:0}40%,60%{opacity:1}}
+
+/* timestamp bar */
+.fts{
+  flex-shrink:0;
+  padding:3px 10px;
+  font-family:var(--mono);font-size:6.5px;color:rgba(255,255,255,.28);
+  background:rgba(0,0,0,.4);
+  border-top:1px solid var(--border);
+}
+
+/* RIGHT */
+.rc{display:flex;flex-direction:column;gap:var(--g);overflow:hidden;height:100%;min-height:0}
+.ep{flex:1;min-height:0;display:flex;flex-direction:column}
+.es{flex:1;overflow-y:auto;padding:7px;display:flex;flex-direction:column;gap:4px;min-height:0}
+.es::-webkit-scrollbar{width:2px}
+.es::-webkit-scrollbar-thumb{background:rgba(255,255,255,.06)}
+.ev{border-left:2px solid transparent;padding:7px 9px;border-radius:0 6px 6px 0;background:rgba(255,255,255,.016);flex-shrink:0;transition:background .15s}
+.ev:hover{background:rgba(255,255,255,.032)}
+.evh{display:flex;align-items:center;justify-content:space-between}
+.evt{font-family:var(--mono);font-size:7.5px;font-weight:600;letter-spacing:.09em}
+.evtm{font-family:var(--mono);font-size:6.5px;color:var(--muted);flex-shrink:0}
+.evd{font-size:8.5px;color:rgba(205,216,234,.32);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evs{font-family:var(--mono);font-size:6.5px;padding:1px 5px;border-radius:3px;margin-top:4px;display:inline-block}
+
+/* chart panels */
+.chp{flex-shrink:0}
+.chi{padding:5px 11px 9px;position:relative}
+
+/* donut */
+.dr{display:flex;align-items:center;gap:10px;padding:7px 11px 11px}
+.dw{width:64px;height:64px;position:relative;flex-shrink:0}
+.dw canvas{width:64px!important;height:64px!important}
+.leg{display:flex;flex-direction:column;gap:4px}
+.li{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:7.5px;color:var(--muted)}
+.ld{width:5px;height:5px;border-radius:1px;flex-shrink:0}
+
+/* toast */
+.ts-stack{position:fixed;top:68px;right:13px;z-index:9999;display:flex;flex-direction:column;gap:5px;width:270px;pointer-events:none}
+.toast{
+  background:rgba(8,11,18,.97);border-radius:7px;padding:9px 12px;
+  display:flex;gap:8px;align-items:flex-start;pointer-events:all;
+  border-left:2px solid transparent;box-shadow:0 3px 16px rgba(0,0,0,.5);
+  animation:tin .3s cubic-bezier(.175,.885,.32,1.275);
+}
+@keyframes tin{from{transform:translateX(12px);opacity:0}to{transform:none;opacity:1}}
+@keyframes tout{to{transform:translateX(12px);opacity:0;max-height:0;padding:0;overflow:hidden}}
+.ttyp{font-family:var(--mono);font-size:7.5px;font-weight:600;letter-spacing:.1em}
+.tbody{font-size:8.5px;color:rgba(205,216,234,.38);margin-top:1px}
+.tsc{font-family:var(--mono);font-size:6.5px;margin-top:3px;opacity:.5}
+
+.bsm{font-family:var(--mono);font-size:7px;background:transparent;border:1px solid var(--border);color:var(--muted);padding:3px 7px;border-radius:4px;cursor:pointer;letter-spacing:.07em;transition:all .2s}
+.bsm:hover{border-color:var(--danger);color:var(--danger)}
+.empty{text-align:center;padding:22px;font-family:var(--mono);font-size:7.5px;color:var(--muted);letter-spacing:.1em}
+</style>
+</head>
+<body>
+<canvas id="bgc"></canvas>
+<div class="ts-stack" id="tstack"></div>
+
+<div class="shell">
+  <header class="topbar">
+    <div>
+      <div class="logo-scene"><div class="logo-3d">INTELLIWATCH</div></div>
+      <div class="logo-sub">AI SURVEILLANCE COMMAND CENTER &nbsp;·&nbsp; V2.1</div>
+    </div>
+    <div class="top-mid">
+      <div class="kpi"><div class="kv" id="hP" style="color:var(--accent)">0</div><div class="kl">PERSONS</div></div>
+      <div class="ksep"></div>
+      <div class="kpi"><div class="kv" id="hW" style="color:var(--danger)">0</div><div class="kl">WEAPONS</div></div>
+      <div class="ksep"></div>
+      <div class="kpi"><div class="kv" id="hA" style="color:var(--warn)">0</div><div class="kl">ALERTS</div></div>
+      <div class="ksep"></div>
+      <div class="kpi"><div class="kv" id="hT" style="color:var(--good)">LOW</div><div class="kl">THREAT</div></div>
+    </div>
+    <div class="top-right">
+      <div class="badge b-conn" id="cBadge"><div class="dot dp" id="cDot" style="background:var(--muted)"></div><span id="cTxt">OFFLINE</span></div>
+      <div class="badge b-live"><div class="dot dp" style="background:var(--danger)"></div>LIVE</div>
+      <div class="clk" id="clk">00:00:00</div>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- LEFT -->
+    <div class="lc">
+      <div class="panel" style="flex-shrink:0">
+        <div class="ph"><div class="ph-t"><div class="phd" style="background:var(--danger)"></div>THREAT ANALYSIS</div></div>
+        <div class="ga">
+          <div class="gw">
+            <svg class="gsv" viewBox="0 0 144 90">
+              <path d="M12,84 A60,60 0 0,1 132,84" class="gtrk"/>
+              <path id="gf" d="M12,84 A60,60 0 0,1 132,84" class="gfill" stroke="var(--good)"/>
+            </svg>
+            <div class="gcen">
+              <div class="gsco" id="gs" style="color:var(--good)">0</div>
+              <div class="gof">/100</div>
+              <div class="glbl" id="gl" style="color:var(--good)">LOW</div>
+            </div>
+          </div>
+        </div>
+        <div class="brs">
+          <div class="br"><div class="brl">Weapon</div><div class="brt"><div class="brf" id="bf-weapon" style="width:0%;background:var(--danger)"></div></div><div class="brv" id="bv-weapon" style="color:var(--danger)">0</div></div>
+          <div class="br"><div class="brl">Intrusion</div><div class="brt"><div class="brf" id="bf-intrusion" style="width:0%;background:var(--warn)"></div></div><div class="brv" id="bv-intrusion" style="color:var(--warn)">0</div></div>
+          <div class="br"><div class="brl">Tamper</div><div class="brt"><div class="brf" id="bf-tamper" style="width:0%;background:var(--purple)"></div></div><div class="brv" id="bv-tamper" style="color:var(--purple)">0</div></div>
+          <div class="br"><div class="brl">Zone</div><div class="brt"><div class="brf" id="bf-zone" style="width:0%;background:var(--accent)"></div></div><div class="brv" id="bv-zone" style="color:var(--accent)">0</div></div>
+        </div>
+        <div class="fml">
+          <div class="fmlh">SCORE FORMULA</div>
+          <div class="fmlr"><span class="fmlk">knife / gun</span><span class="fmlv">90–95 × conf</span></div>
+          <div class="fmlr"><span class="fmlk">tamper</span><span class="fmlv">55–60</span></div>
+          <div class="fmlr"><span class="fmlk">line cross</span><span class="fmlv">40</span></div>
+          <div class="fmlr"><span class="fmlk">zone alert</span><span class="fmlv">35</span></div>
+          <div style="height:1px;background:var(--border);margin:5px 0"></div>
+          <div class="fmlr"><span class="fmlk">result</span><span class="fmlv" style="color:var(--text)">max(active) → 0–100</span></div>
+        </div>
+      </div>
+      <div class="panel" style="flex-shrink:0">
+        <div class="ph"><div class="ph-t"><div class="phd" style="background:var(--accent)"></div>SYSTEM STATUS</div></div>
+        <div class="sg">
+          <div class="sc"><div class="scv" id="sP" style="color:var(--accent)">0</div><div class="scl">PERSONS</div></div>
+          <div class="sc"><div class="scv" id="sW" style="color:var(--danger)">0</div><div class="scl">WEAPONS</div></div>
+          <div class="sc"><div class="scv" id="sA" style="color:var(--warn)">0</div><div class="scl">ALERTS</div></div>
+          <div class="sc"><div class="scv" id="sT" style="color:var(--good)">OK</div><div class="scl">TAMPER</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER: 3 equal vertical feeds -->
+    <div class="cc">
+      <div class="fc">
+        <div class="fcard">
+          <div class="fhdr">
+            <div class="fn" style="color:var(--accent)">CAM-01 &nbsp;·&nbsp; VIDEO ANALYSIS</div>
+            <div class="frec"><div class="dot dp" style="background:var(--danger)"></div>REC</div>
+          </div>
+          <div class="fbody" id="fb1"><div class="nosig"><div class="nst">NO SIGNAL</div></div></div>
+          <div class="af" id="af1"></div>
+          <div class="fts" id="ft1">--:--:--</div>
+        </div>
+        <div class="fcard">
+          <div class="fhdr">
+            <div class="fn" style="color:var(--danger)">CAM-02 &nbsp;·&nbsp; WEAPON DETECTION</div>
+            <div class="frec"><div class="dot dp" style="background:var(--danger)"></div>REC</div>
+          </div>
+          <div class="fbody" id="fb2"><div class="nosig"><div class="nst">NO SIGNAL</div></div></div>
+          <div class="af" id="af2"></div>
+          <div class="fts" id="ft2">--:--:--</div>
+        </div>
+        <div class="fcard">
+          <div class="fhdr">
+            <div class="fn" style="color:var(--purple)">CAM-03 &nbsp;·&nbsp; TAMPER DETECTION</div>
+            <div class="frec"><div class="dot dp" style="background:var(--danger)"></div>REC</div>
+          </div>
+          <div class="fbody" id="fb3"><div class="nosig"><div class="nst">NO SIGNAL</div></div></div>
+          <div class="af" id="af3"></div>
+          <div class="fts" id="ft3">--:--:--</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="rc">
+      <div class="panel ep">
+        <div class="ph">
+          <div class="ph-t"><div class="phd" style="background:var(--warn)"></div>EVENT LOG</div>
+          <button class="bsm" onclick="clearEvents()">CLEAR</button>
+        </div>
+        <div class="es" id="evLog"><div class="empty">awaiting events…</div></div>
+      </div>
+      <div class="panel chp" style="height:106px">
+        <div class="ph"><div class="ph-t"><div class="phd" style="background:var(--danger)"></div>THREAT HISTORY</div></div>
+        <div class="chi" style="height:68px"><canvas id="cThr" role="img" aria-label="Threat score history">Threat history.</canvas></div>
+      </div>
+      <div class="panel chp" style="height:106px">
+        <div class="ph"><div class="ph-t"><div class="phd" style="background:var(--accent)"></div>ALERT FREQUENCY</div></div>
+        <div class="chi" style="height:68px"><canvas id="cFrq" role="img" aria-label="Alert frequency">Alert frequency.</canvas></div>
+      </div>
+      <div class="panel" style="flex-shrink:0">
+        <div class="ph"><div class="ph-t"><div class="phd" style="background:var(--purple)"></div>EVENT BREAKDOWN</div></div>
+        <div class="dr">
+          <div class="dw"><canvas id="cPie" role="img" aria-label="Event breakdown">Event breakdown.</canvas></div>
+          <div class="leg" id="pLeg"><div class="li">no data yet</div></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// PARTICLES
+(()=>{
+  const cv=document.getElementById('bgc'),x=cv.getContext('2d');
+  let W,H,P=[];
+  const rsz=()=>{W=cv.width=innerWidth;H=cv.height=innerHeight};rsz();
+  window.addEventListener('resize',rsz);
+  for(let i=0;i<50;i++)P.push({x:Math.random()*2e3,y:Math.random()*1200,vx:(Math.random()-.5)*.09,vy:(Math.random()-.5)*.09,s:Math.random()*.65+.25,c:Math.random()>.6?'99,179,255':'200,220,255',o:Math.random()*.18+.03});
+  const draw=()=>{
+    x.clearRect(0,0,W,H);
+    P.forEach(p=>{p.x=(p.x+p.vx+W)%W;p.y=(p.y+p.vy+H)%H;x.beginPath();x.arc(p.x,p.y,p.s,0,Math.PI*2);x.fillStyle=`rgba(${p.c},${p.o})`;x.fill()});
+    for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const dx=P[i].x-P[j].x,dy=P[i].y-P[j].y,d=Math.sqrt(dx*dx+dy*dy);if(d<90){x.beginPath();x.moveTo(P[i].x,P[i].y);x.lineTo(P[j].x,P[j].y);x.strokeStyle=`rgba(30,60,120,${.04*(1-d/90)})`;x.lineWidth=.4;x.stroke()}}
+    requestAnimationFrame(draw);
+  };draw();
+})();
+
+// CLOCK
+setInterval(()=>{document.getElementById('clk').textContent=new Date().toLocaleTimeString('en-GB',{hour12:false})},1000);
+
+const API='http://localhost:5050/api';
+const LC={LOW:'#33ffaa',MODERATE:'#ffaa33',HIGH:'#ff4466',CRITICAL:'#b366ff'};
+const TC={WEAPON:'#ff4466',LINE_CROSS:'#63b3ff',ZONE_ALERT:'#ffaa33',TAMPER:'#b366ff'};
+const TI={WEAPON:'⚠',LINE_CROSS:'↓',ZONE_ALERT:'◈',TAMPER:'⊘'};
+const lc=l=>LC[l]||'#33ffaa',tc=t=>TC[t]||'#35465a';
+
+function setGauge(s,l){
+  const col=lc(l);
+  document.getElementById('gf').style.strokeDashoffset=220-(s/100*220);
+  document.getElementById('gf').style.stroke=col;
+  ['gs','hT'].forEach(id=>{document.getElementById(id).textContent=id==='hT'?l:s;document.getElementById(id).style.color=col});
+  document.getElementById('gl').textContent=l;document.getElementById('gl').style.color=col;
+}
+function updateBars(evts){
+  const m={weapon:0,intrusion:0,tamper:0,zone:0};
+  evts.forEach(e=>{const s=e.threat?.score||0;
+    if(e.type==='WEAPON')m.weapon=Math.max(m.weapon,s);
+    if(e.type==='LINE_CROSS')m.intrusion=Math.max(m.intrusion,s);
+    if(e.type==='TAMPER')m.tamper=Math.max(m.tamper,s);
+    if(e.type==='ZONE_ALERT')m.zone=Math.max(m.zone,s);
+  });
+  Object.entries(m).forEach(([k,v])=>{
+    const f=document.getElementById('bf-'+k),vv=document.getElementById('bv-'+k);
+    if(f)f.style.width=v+'%';if(vv)vv.textContent=v;
+  });
+}
+function showToast(type,detail,sc){
+  const st=document.getElementById('tstack'),d=document.createElement('div'),col=tc(type);
+  d.className='toast';d.style.borderLeftColor=col;
+  d.innerHTML=`<div style="font-size:12px">${TI[type]||'●'}</div><div><div class="ttyp" style="color:${col}">${type.replace('_',' ')}</div><div class="tbody">${detail}</div><div class="tsc">${sc}</div></div>`;
+  st.prepend(d);setTimeout(()=>{d.style.animation='tout .28s ease forwards';setTimeout(()=>d.remove(),270)},3500);
+  while(st.children.length>4)st.lastChild.remove();
+}
+function setFeed(fid,tid,b64){
+  if(!b64)return;const fb=document.getElementById(fid);
+  let img=fb.querySelector('img');if(!img){fb.innerHTML='';img=new Image();fb.appendChild(img);}
+  img.src='data:image/jpeg;base64,'+b64;
+  document.getElementById(tid).textContent=new Date().toLocaleTimeString('en-GB',{hour12:false});
+}
+function flash(id){const e=document.getElementById(id);e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
+let seenIds=new Set(),lastEvtCount=0;
+function renderEvents(evts){
+  const log=document.getElementById('evLog');
+  if(!evts.length){log.innerHTML='<div class="empty">no events yet</div>';return;}
+  log.innerHTML=evts.slice(0,30).map(e=>{
+    const c=tc(e.type),tc2=lc(e.threat?.level||'LOW');
+    return`<div class="ev" style="border-left-color:${c}"><div class="evh"><span class="evt" style="color:${c}">${TI[e.type]||'●'} ${e.type.replace('_',' ')}</span><span class="evtm">${e.time}</span></div><div class="evd">${e.detail||''}</div>${e.threat?`<span class="evs" style="background:${tc2}14;color:${tc2}">${e.threat.level} · ${e.threat.score}</span>`:''}</div>`;
+  }).join('');
+}
+
+// CHARTS
+const bO={responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}}};
+const gc='rgba(255,255,255,.04)',tc3='rgba(53,70,90,.9)';
+let tH=Array(36).fill(0),fH=Array(36).fill(0),cThr,cFrq,cPie;
+function initCharts(){
+  cThr=new Chart(document.getElementById('cThr'),{type:'line',data:{labels:Array(36).fill(''),datasets:[{data:tH,borderColor:'#ff4466',borderWidth:1.5,fill:true,backgroundColor:'rgba(255,68,102,.06)',tension:.4,pointRadius:0}]},options:{...bO,scales:{x:{display:false},y:{min:0,max:100,ticks:{color:tc3,font:{size:7},maxTicksLimit:3},grid:{color:gc}}}}});
+  cFrq=new Chart(document.getElementById('cFrq'),{type:'bar',data:{labels:Array(36).fill(''),datasets:[{data:fH,backgroundColor:'rgba(99,179,255,.28)',borderColor:'rgba(99,179,255,.55)',borderWidth:1,borderRadius:2}]},options:{...bO,scales:{x:{display:false},y:{min:0,ticks:{color:tc3,font:{size:7},maxTicksLimit:3},grid:{color:gc}}}}});
+  cPie=new Chart(document.getElementById('cPie'),{type:'doughnut',data:{labels:[],datasets:[{data:[],backgroundColor:[],borderWidth:0}]},options:{...bO,cutout:'65%'}});
+}
+function updatePie(evts){
+  const counts={};evts.forEach(e=>{counts[e.type]=(counts[e.type]||0)+1});
+  const keys=Object.keys(counts),vals=keys.map(k=>counts[k]),cols=keys.map(k=>tc(k));
+  cPie.data.labels=keys;cPie.data.datasets[0].data=vals;cPie.data.datasets[0].backgroundColor=cols;cPie.update('none');
+  const total=vals.reduce((a,b)=>a+b,0)||1;
+  document.getElementById('pLeg').innerHTML=keys.length?keys.map((k,i)=>`<div class="li"><div class="ld" style="background:${cols[i]}"></div>${k.replace('_',' ')} <span style="opacity:.35">${Math.round(vals[i]/total*100)}%</span></div>`).join(''):'<div class="li">no data yet</div>';
+}
+
+// CONNECTION
+let connected=false,demo=false;
+function setConn(v){
+  connected=v;const b=document.getElementById('cBadge'),d=document.getElementById('cDot'),t=document.getElementById('cTxt');
+  if(v){b.classList.add('on');d.style.background='var(--good)';t.textContent='CONNECTED';}
+  else{b.classList.remove('on');d.style.background='var(--muted)';t.textContent='OFFLINE';}
+}
+function set(id,v){const e=document.getElementById(id);if(e)e.textContent=v;}
+
+async function poll(){
+  try{
+    const[st,fr]=await Promise.all([fetch(API+'/state',{signal:AbortSignal.timeout(1400)}).then(r=>r.json()),fetch(API+'/frames',{signal:AbortSignal.timeout(1400)}).then(r=>r.json())]);
+    if(!connected){setConn(true);demo=false;}
+    const t=st.threat||{score:0,level:'LOW'};setGauge(t.score,t.level);
+    set('hP',st.person_count||0);set('hW',st.weapon_count||0);set('hA',(st.events||[]).length);
+    set('sP',st.person_count||0);set('sW',st.weapon_count||0);set('sA',(st.events||[]).length);
+    const tam=st.tamper_active,se=document.getElementById('sT');if(se){se.textContent=tam?'!':'OK';se.style.color=tam?'var(--danger)':'var(--good)';}
+    const evts=st.events||[];
+    evts.slice(0,5).forEach(e=>{if(!seenIds.has(e.id)){seenIds.add(e.id);showToast(e.type,e.detail||'',`${e.threat?.level||''} · ${e.threat?.score||0}/100`);if(e.type==='WEAPON')flash('af2');if(e.type==='LINE_CROSS'||e.type==='ZONE_ALERT')flash('af1');if(e.type==='TAMPER')flash('af3');}});
+    renderEvents(evts);updateBars(evts);updatePie(evts);
+    tH.push(t.score);tH.shift();const nev=evts.length-lastEvtCount;fH.push(Math.max(0,nev));fH.shift();lastEvtCount=evts.length;
+    cThr.data.datasets[0].data=tH;cThr.update('none');cFrq.data.datasets[0].data=fH;cFrq.update('none');
+    if(fr.video)setFeed('fb1','ft1',fr.video);if(fr.weapon)setFeed('fb2','ft2',fr.weapon);if(fr.tamper)setFeed('fb3','ft3',fr.tamper);
+  }catch(e){setConn(false);if(!demo){demo=true;runDemo();}}
+}
+
+// DEMO
+let dS=12,dDir=1,dTick=0,dEvts=[];
+const dPool=[{type:'WEAPON',detail:'Knife detected (conf 87%)',score:78},{type:'LINE_CROSS',detail:'Person ID 3 crossed boundary',score:40},{type:'ZONE_ALERT',detail:'Person ID 7 entered restricted zone',score:35},{type:'TAMPER',detail:'Camera tamper: BLUR detected',score:55},{type:'WEAPON',detail:'Pistol detected (conf 91%)',score:86}];
+function runDemo(){
+  if(!demo)return;dTick++;dS+=dDir*(Math.random()*3+1);
+  if(dS>90)dDir=-1;if(dS<8)dDir=1;dS=Math.max(0,Math.min(100,dS));
+  const s=Math.round(dS),lvl=s<30?'LOW':s<60?'MODERATE':s<80?'HIGH':'CRITICAL';
+  setGauge(s,lvl);
+  const p=Math.floor(Math.random()*4+1),w=s>65?Math.floor(Math.random()*2+1):0;
+  ['hP','sP'].forEach(id=>set(id,p));['hW','sW'].forEach(id=>set(id,w));
+  if(dTick%9===0){
+    const e={...dPool[Math.floor(Math.random()*dPool.length)]};e.id=Date.now();e.time=new Date().toLocaleTimeString('en-GB',{hour12:false});
+    const thr={score:e.score,level:e.score<30?'LOW':e.score<60?'MODERATE':e.score<80?'HIGH':'CRITICAL'};e.threat=thr;dEvts.unshift(e);if(dEvts.length>60)dEvts.pop();
+    if(!seenIds.has(e.id)){seenIds.add(e.id);showToast(e.type,e.detail,`${thr.level} · ${thr.score}/100`);if(e.type==='WEAPON')flash('af2');if(e.type==='LINE_CROSS')flash('af1');if(e.type==='TAMPER')flash('af3');}
+  }
+  ['hA','sA'].forEach(id=>set(id,dEvts.length));set('sT','OK');document.getElementById('sT').style.color='var(--good)';
+  renderEvents(dEvts);updateBars(dEvts);updatePie(dEvts);
+  tH.push(s);tH.shift();if(dTick%9===0){fH.push(Math.floor(Math.random()*3+1));fH.shift();}
+  cThr.data.datasets[0].data=tH;cThr.update('none');cFrq.data.datasets[0].data=fH;cFrq.update('none');
+  setTimeout(runDemo,700);
+}
+function clearEvents(){
+  try{fetch(API+'/clear',{method:'POST'})}catch(_){}
+  dEvts=[];seenIds.clear();lastEvtCount=0;renderEvents([]);
+  ['hA','sA'].forEach(id=>set(id,0));
+}
+
+initCharts();poll();setInterval(poll,1500);
+</script>
+</body>
+</html>
